@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Admin Dashboard">
+    <title>Admin Dashboard - ShopEase</title>
+    <link rel="stylesheet" href="../../css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+    <div class="admin-layout">
+        <!-- Sidebar -->
+        <aside class="admin-sidebar">
+            <a href="/" class="navbar-brand" style="color: var(--text-white);">
+                <i class="fas fa-shopping-bag"></i>
+                Shop<span>Ease</span>
+            </a>
+            <nav class="admin-nav">
+                <a href="dashboard.html" class="active">
+                    <i class="fas fa-tachometer-alt"></i> Dashboard
+                </a>
+                <a href="products.html">
+                    <i class="fas fa-box"></i> Products
+                </a>
+                <a href="orders.html">
+                    <i class="fas fa-shopping-cart"></i> Orders
+                </a>
+                <a href="/">
+                    <i class="fas fa-home"></i> Back to Store
+                </a>
+                <a href="#" id="logoutBtn">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="admin-content">
+            <h1 style="margin-bottom: var(--spacing-xl);">Dashboard</h1>
+
+            <!-- Stats Grid -->
+            <div class="stats-grid" id="statsGrid">
+                <div class="stat-card">
+                    <h3 id="totalOrders">-</h3>
+                    <p>Total Orders</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="totalRevenue">-</h3>
+                    <p>Total Revenue</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="totalProducts">-</h3>
+                    <p>Products</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="pendingOrders">-</h3>
+                    <p>Pending Orders</p>
+                </div>
+            </div>
+
+            <!-- Recent Orders -->
+            <div class="table-container" style="margin-top: var(--spacing-xl);">
+                <div style="padding: var(--spacing-lg); border-bottom: 1px solid var(--border-color);">
+                    <h2>Recent Orders</h2>
+                </div>
+                <table class="table" id="ordersTable">
+                    <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Customer</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td colspan="6" class="text-center">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Scripts -->
+    <script src="../../js/api.js"></script>
+    <script src="../../js/auth.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!requireAdmin()) return;
+            loadDashboard();
+        });
+
+        async function loadDashboard() {
+            try {
+                // Load orders stats
+                const ordersData = await api.get('/orders/admin/all?limit=5', true);
+
+                document.getElementById('totalOrders').textContent = ordersData.stats.totalOrders || 0;
+                document.getElementById('totalRevenue').textContent = formatPrice(ordersData.stats.totalRevenue || 0);
+
+                // Count pending orders
+                const pendingCount = ordersData.orders.filter(o => o.orderStatus === 'processing').length;
+                document.getElementById('pendingOrders').textContent = pendingCount;
+
+                // Load products count
+                const productsData = await api.get('/products?limit=1');
+                document.getElementById('totalProducts').textContent = productsData.total || 0;
+
+                // Render recent orders
+                renderOrders(ordersData.orders);
+
+            } catch (error) {
+                console.error('Dashboard error:', error);
+                showToast('Failed to load dashboard', 'error');
+            }
+        }
+
+        function renderOrders(orders) {
+            const tbody = document.querySelector('#ordersTable tbody');
+
+            if (!orders || orders.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center">No orders yet</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = orders.map(order => `
+                <tr>
+                    <td>${order.orderNumber || order._id.slice(-8)}</td>
+                    <td>${order.user?.name || 'Guest'}</td>
+                    <td>${formatPrice(order.totalPrice)}</td>
+                    <td>
+                        <span class="order-status ${order.orderStatus}">${order.orderStatus}</span>
+                    </td>
+                    <td>${formatDate(order.createdAt)}</td>
+                    <td class="table-actions">
+                        <select onchange="updateOrderStatus('${order._id}', this.value)" 
+                                style="padding: 4px; border-radius: 4px;">
+                            <option value="processing" ${order.orderStatus === 'processing' ? 'selected' : ''}>Processing</option>
+                            <option value="confirmed" ${order.orderStatus === 'confirmed' ? 'selected' : ''}>Confirmed</option>
+                            <option value="shipped" ${order.orderStatus === 'shipped' ? 'selected' : ''}>Shipped</option>
+                            <option value="delivered" ${order.orderStatus === 'delivered' ? 'selected' : ''}>Delivered</option>
+                            <option value="cancelled" ${order.orderStatus === 'cancelled' ? 'selected' : ''}>Cancelled</option>
+                        </select>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function updateOrderStatus(orderId, status) {
+            try {
+                await api.put(`/orders/${orderId}`, { orderStatus: status });
+                showToast('Order status updated', 'success');
+                loadDashboard();
+            } catch (error) {
+                showToast(error.message || 'Failed to update', 'error');
+            }
+        }
+
+        // Logout
+        document.getElementById('logoutBtn').addEventListener('click', (e) => {
+            e.preventDefault();
+            api.removeToken();
+            window.location.href = '/';
+        });
+    </script>
+</body>
+
+</html>

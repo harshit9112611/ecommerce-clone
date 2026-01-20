@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Checkout - Complete Your Order">
+    <title>Checkout - ShopEase</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://js.stripe.com/v3/"></script>
+</head>
+
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="navbar-brand">
+                <i class="fas fa-shopping-bag"></i>
+                Shop<span>Ease</span>
+            </a>
+            <div class="navbar-nav">
+                <a href="cart.html" class="nav-link">
+                    <i class="fas fa-shopping-cart"></i> Cart
+                    <span class="cart-count" id="cartCount">0</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="section">
+        <div class="container">
+            <h1 style="margin-bottom: var(--spacing-xl);">Checkout</h1>
+
+            <div id="checkoutContent">
+                <div class="loading">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-bottom">
+                <p>&copy; 2024 ShopEase. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Scripts -->
+    <script src="../js/api.js"></script>
+    <script src="../js/auth.js"></script>
+    <script>
+        let cart = null;
+        let orderId = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!requireAuth()) return;
+            updateCartCount();
+            loadCheckout();
+        });
+
+        async function loadCheckout() {
+            const container = document.getElementById('checkoutContent');
+
+            try {
+                const data = await api.get('/cart', true);
+                cart = data.cart;
+
+                if (!cart.items || cart.items.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">🛒</div>
+                            <h3>Your Cart is Empty</h3>
+                            <p>Add some products before checkout</p>
+                            <a href="products.html" class="btn btn-primary">Shop Now</a>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const shipping = cart.totalPrice > 500 ? 0 : 50;
+                const tax = cart.totalPrice * 0.18;
+                const total = cart.totalPrice + shipping + tax;
+
+                container.innerHTML = `
+                    <div class="checkout-container">
+                        <div>
+                            <!-- Shipping Address -->
+                            <div class="checkout-section">
+                                <h2><i class="fas fa-map-marker-alt"></i> Shipping Address</h2>
+                                <form id="shippingForm">
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label class="form-label">Full Name *</label>
+                                            <input type="text" name="fullName" class="form-control" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label">Phone Number *</label>
+                                            <input type="tel" name="phone" class="form-control" required>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Address *</label>
+                                        <input type="text" name="address" class="form-control" 
+                                               placeholder="House No, Building, Street" required>
+                                    </div>
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label class="form-label">City *</label>
+                                            <input type="text" name="city" class="form-control" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label">State *</label>
+                                            <input type="text" name="state" class="form-control" required>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Pincode *</label>
+                                        <input type="text" name="pincode" class="form-control" 
+                                               pattern="[0-9]{6}" maxlength="6" required>
+                                    </div>
+                                </form>
+                            </div>
+
+                            <!-- Payment Method -->
+                            <div class="checkout-section">
+                                <h2><i class="fas fa-credit-card"></i> Payment Method</h2>
+                                <div style="display: flex; flex-direction: column; gap: var(--spacing-md);">
+                                    <label class="filter-option" style="padding: var(--spacing-md); border: 2px solid var(--border-color); border-radius: var(--border-radius); cursor: pointer;">
+                                        <input type="radio" name="paymentMethod" value="stripe" checked>
+                                        <span style="margin-left: var(--spacing-sm);">
+                                            <i class="fab fa-cc-stripe" style="font-size: 1.5rem; color: #635bff;"></i>
+                                            Pay with Card (Stripe)
+                                        </span>
+                                    </label>
+                                    <label class="filter-option" style="padding: var(--spacing-md); border: 2px solid var(--border-color); border-radius: var(--border-radius); cursor: pointer;">
+                                        <input type="radio" name="paymentMethod" value="cod">
+                                        <span style="margin-left: var(--spacing-sm);">
+                                            <i class="fas fa-money-bill-wave" style="font-size: 1.5rem; color: var(--success-color);"></i>
+                                            Cash on Delivery
+                                        </span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Order Items -->
+                            <div class="checkout-section">
+                                <h2><i class="fas fa-box"></i> Order Items (${cart.totalItems})</h2>
+                                ${cart.items.map(item => `
+                                    <div style="display: flex; gap: var(--spacing-md); padding: var(--spacing-sm) 0; border-bottom: 1px solid var(--border-color);">
+                                        <img src="${item.image && item.image !== 'default-product.png'
+                        ? item.image : 'https://via.placeholder.com/60'}" 
+                                            style="width: 60px; height: 60px; object-fit: cover; border-radius: var(--border-radius);">
+                                        <div style="flex: 1;">
+                                            <p style="font-weight: 500;">${item.name}</p>
+                                            <p style="color: var(--text-secondary);">Qty: ${item.quantity}</p>
+                                        </div>
+                                        <p style="font-weight: 600;">${formatPrice(item.price * item.quantity)}</p>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <!-- Order Summary -->
+                        <div class="cart-summary">
+                            <h3>Order Summary</h3>
+                            <div class="summary-row">
+                                <span>Subtotal</span>
+                                <span>${formatPrice(cart.totalPrice)}</span>
+                            </div>
+                            <div class="summary-row">
+                                <span>Shipping</span>
+                                <span>${shipping === 0 ? 'FREE' : formatPrice(shipping)}</span>
+                            </div>
+                            <div class="summary-row">
+                                <span>Tax (18% GST)</span>
+                                <span>${formatPrice(tax)}</span>
+                            </div>
+                            <div class="summary-row total">
+                                <span>Total</span>
+                                <span>${formatPrice(total)}</span>
+                            </div>
+                            <button class="btn btn-primary btn-block btn-lg" onclick="placeOrder()" id="placeOrderBtn">
+                                <i class="fas fa-lock"></i> Place Order
+                            </button>
+                            <p style="text-align: center; margin-top: var(--spacing-md); color: var(--text-secondary); font-size: var(--font-size-sm);">
+                                <i class="fas fa-shield-alt"></i> Your payment is secure
+                            </p>
+                        </div>
+                    </div>
+                `;
+
+            } catch (error) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">❌</div>
+                        <h3>Error Loading Checkout</h3>
+                        <p>${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        async function placeOrder() {
+            const form = document.getElementById('shippingForm');
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const btn = document.getElementById('placeOrderBtn');
+            const originalHTML = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+
+            try {
+                // Get form data
+                const formData = new FormData(form);
+                const shippingAddress = {
+                    fullName: formData.get('fullName'),
+                    phone: formData.get('phone'),
+                    address: formData.get('address'),
+                    city: formData.get('city'),
+                    state: formData.get('state'),
+                    pincode: formData.get('pincode')
+                };
+
+                const paymentMethod = document.querySelector('input[name="paymentMethod"]:checked').value;
+
+                // Create order
+                const orderData = await api.post('/orders', {
+                    shippingAddress,
+                    paymentMethod
+                });
+
+                orderId = orderData.order._id;
+
+                if (paymentMethod === 'cod') {
+                    // Process COD
+                    await api.post('/payment/cod', { orderId });
+                    showToast('Order placed successfully!', 'success');
+                    setTimeout(() => {
+                        window.location.href = `orders.html`;
+                    }, 1500);
+                } else {
+                    // Process Stripe payment
+                    await processStripePayment(orderId, orderData.order.totalPrice);
+                }
+
+            } catch (error) {
+                showToast(error.message || 'Failed to place order', 'error');
+                btn.disabled = false;
+                btn.innerHTML = originalHTML;
+            }
+        }
+
+        async function processStripePayment(orderId, amount) {
+            try {
+                // Get Stripe config
+                const config = await api.get('/payment/config');
+                const stripe = Stripe(config.publishableKey);
+
+                // Create payment intent
+                const intentData = await api.post('/payment/create-intent', { orderId });
+
+                // Show Stripe payment form modal
+                showPaymentModal(stripe, intentData.clientSecret, orderId);
+
+            } catch (error) {
+                showToast('Payment initialization failed. Using COD.', 'error');
+                // Fallback to COD
+                await api.post('/payment/cod', { orderId });
+                window.location.href = 'orders.html';
+            }
+        }
+
+        function showPaymentModal(stripe, clientSecret, orderId) {
+            // Create modal
+            const modal = document.createElement('div');
+            modal.className = 'modal-overlay active';
+            modal.innerHTML = `
+                <div class="modal">
+                    <div class="modal-header">
+                        <h3>Enter Card Details</h3>
+                        <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="card-element" style="padding: var(--spacing-md); border: 1px solid var(--border-color); border-radius: var(--border-radius);"></div>
+                        <div id="card-errors" style="color: var(--danger-color); margin-top: var(--spacing-sm);"></div>
+                        
+                        <div class="alert alert-info" style="margin-top: var(--spacing-md);">
+                            <strong>Test Card:</strong> 4242 4242 4242 4242<br>
+                            Exp: Any future | CVC: Any 3 digits
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+                        <button class="btn btn-primary" id="payNowBtn">
+                            <i class="fas fa-lock"></i> Pay Now
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            // Initialize Stripe Elements
+            const elements = stripe.elements();
+            const cardElement = elements.create('card', {
+                style: {
+                    base: {
+                        fontSize: '16px',
+                        color: '#2d3436'
+                    }
+                }
+            });
+            cardElement.mount('#card-element');
+
+            cardElement.on('change', (event) => {
+                const displayError = document.getElementById('card-errors');
+                displayError.textContent = event.error ? event.error.message : '';
+            });
+
+            // Handle payment
+            document.getElementById('payNowBtn').addEventListener('click', async () => {
+                const btn = document.getElementById('payNowBtn');
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+
+                const { error, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
+                    payment_method: { card: cardElement }
+                });
+
+                if (error) {
+                    document.getElementById('card-errors').textContent = error.message;
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-lock"></i> Pay Now';
+                } else if (paymentIntent.status === 'succeeded') {
+                    // Confirm payment on backend
+                    await api.post('/payment/confirm', {
+                        orderId,
+                        paymentIntentId: paymentIntent.id
+                    });
+
+                    modal.remove();
+                    showToast('Payment successful!', 'success');
+                    setTimeout(() => {
+                        window.location.href = 'orders.html';
+                    }, 1500);
+                }
+            });
+        }
+    </script>
+</body>
+
+</html>

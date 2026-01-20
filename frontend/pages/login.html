@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Login to your ShopEase account">
+    <title>Login - ShopEase</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+    <div class="auth-page">
+        <div class="auth-card">
+            <div class="auth-header">
+                <a href="/" class="navbar-brand" style="font-size: 2rem; justify-content: center;">
+                    <i class="fas fa-shopping-bag"></i>
+                    Shop<span>Ease</span>
+                </a>
+                <h1>Welcome Back</h1>
+                <p>Login to your account to continue shopping</p>
+            </div>
+
+            <form id="loginForm" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label for="email" class="form-label">Email Address</label>
+                    <input type="email" id="email" name="email" class="form-control" placeholder="Enter your email"
+                        required>
+                </div>
+
+                <div class="form-group">
+                    <label for="password" class="form-label">Password</label>
+                    <input type="password" id="password" name="password" class="form-control"
+                        placeholder="Enter your password" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block btn-lg">
+                    <i class="fas fa-sign-in-alt"></i> Login
+                </button>
+            </form>
+
+            <div class="auth-footer">
+                <p>Don't have an account? <a href="register.html">Sign Up</a></p>
+                <p style="margin-top: var(--spacing-sm);">
+                    <a href="/">← Back to Home</a>
+                </p>
+            </div>
+
+            <!-- Demo Credentials -->
+            <div class="alert alert-info" style="margin-top: var(--spacing-lg);">
+                <i class="fas fa-info-circle"></i>
+                <div>
+                    <strong>Demo Admin:</strong> admin@shopease.com / admin123<br>
+                    <strong>Demo User:</strong> user@shopease.com / user123
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Scripts -->
+    <script src="../js/api.js"></script>
+    <script src="../js/auth.js"></script>
+    <script>
+        // Redirect if already logged in
+        document.addEventListener('DOMContentLoaded', () => {
+            redirectIfLoggedIn();
+        });
+    </script>
+</body>
+
+</html>

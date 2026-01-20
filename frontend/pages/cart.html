@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Your Shopping Cart">
+    <title>Cart - ShopEase</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="navbar-brand">
+                <i class="fas fa-shopping-bag"></i>
+                Shop<span>Ease</span>
+            </a>
+            <div class="navbar-nav">
+                <a href="cart.html" class="nav-link">
+                    <i class="fas fa-shopping-cart"></i> Cart
+                    <span class="cart-count" id="cartCount">0</span>
+                </a>
+                <div id="guestLinks">
+                    <a href="login.html" class="nav-link"><i class="fas fa-user"></i> Login</a>
+                </div>
+                <div class="user-menu hidden" id="userMenu">
+                    <button class="user-menu-btn">
+                        <i class="fas fa-user-circle"></i>
+                        <span id="userName">User</span>
+                    </button>
+                    <div class="user-dropdown">
+                        <a href="orders.html"><i class="fas fa-box"></i> My Orders</a>
+                        <a href="#" id="adminLink" class="hidden"><i class="fas fa-tachometer-alt"></i> Admin</a>
+                        <a href="#" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="section">
+        <div class="container">
+            <h1 style="margin-bottom: var(--spacing-xl);">Shopping Cart</h1>
+
+            <div id="cartContent">
+                <div class="loading">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-bottom">
+                <p>&copy; 2024 ShopEase. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Scripts -->
+    <script src="../js/api.js"></script>
+    <script src="../js/auth.js"></script>
+    <script src="../js/products.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            updateAuthUI();
+            loadCart();
+        });
+
+        async function loadCart() {
+            const container = document.getElementById('cartContent');
+
+            if (!api.isLoggedIn()) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🛒</div>
+                        <h3>Please Login</h3>
+                        <p>Login to view your shopping cart</p>
+                        <a href="login.html?redirect=/pages/cart.html" class="btn btn-primary">Login Now</a>
+                    </div>
+                `;
+                return;
+            }
+
+            try {
+                const data = await api.get('/cart', true);
+                const cart = data.cart;
+
+                if (!cart.items || cart.items.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">🛒</div>
+                            <h3>Your Cart is Empty</h3>
+                            <p>Looks like you haven't added anything yet</p>
+                            <a href="products.html" class="btn btn-primary">Start Shopping</a>
+                        </div>
+                    `;
+                    updateCartCount();
+                    return;
+                }
+
+                container.innerHTML = `
+                    <div class="cart-container">
+                        <div class="cart-items">
+                            <div class="cart-header">
+                                <span>${cart.totalItems} item(s) in cart</span>
+                            </div>
+                            ${cart.items.map(item => `
+                                <div class="cart-item" data-item-id="${item._id}">
+                                    <div class="cart-item-image">
+                                        <img src="${item.image && item.image !== 'default-product.png'
+                        ? item.image
+                        : 'https://via.placeholder.com/100?text=Product'}" 
+                                            alt="${item.name}">
+                                    </div>
+                                    <div class="cart-item-info">
+                                        <h3><a href="product-detail.html?id=${item.product}">${item.name}</a></h3>
+                                        <p>Unit Price: ${formatPrice(item.price)}</p>
+                                    </div>
+                                    <div class="quantity-control">
+                                        <button onclick="updateQuantity('${item._id}', ${item.quantity - 1})">-</button>
+                                        <span>${item.quantity}</span>
+                                        <button onclick="updateQuantity('${item._id}', ${item.quantity + 1})">+</button>
+                                    </div>
+                                    <div class="cart-item-price">
+                                        ${formatPrice(item.price * item.quantity)}
+                                    </div>
+                                    <button class="cart-item-remove" onclick="removeItem('${item._id}')" title="Remove">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            `).join('')}
+                        </div>
+
+                        <div class="cart-summary">
+                            <h3>Order Summary</h3>
+                            <div class="summary-row">
+                                <span>Subtotal (${cart.totalItems} items)</span>
+                                <span>${formatPrice(cart.totalPrice)}</span>
+                            </div>
+                            <div class="summary-row">
+                                <span>Shipping</span>
+                                <span>${cart.totalPrice > 500 ? 'FREE' : formatPrice(50)}</span>
+                            </div>
+                            <div class="summary-row">
+                                <span>Tax (18% GST)</span>
+                                <span>${formatPrice(cart.totalPrice * 0.18)}</span>
+                            </div>
+                            <div class="summary-row total">
+                                <span>Total</span>
+                                <span>${formatPrice(cart.totalPrice + (cart.totalPrice > 500 ? 0 : 50) + (cart.totalPrice * 0.18))}</span>
+                            </div>
+                            <a href="checkout.html" class="btn btn-primary btn-block btn-lg">
+                                Proceed to Checkout <i class="fas fa-arrow-right"></i>
+                            </a>
+                            <a href="products.html" class="btn btn-outline btn-block" style="margin-top: var(--spacing-sm);">
+                                Continue Shopping
+                            </a>
+                        </div>
+                    </div>
+                `;
+
+                updateCartCount();
+
+            } catch (error) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">❌</div>
+                        <h3>Error Loading Cart</h3>
+                        <p>${error.message}</p>
+                        <button class="btn btn-primary" onclick="loadCart()">Try Again</button>
+                    </div>
+                `;
+            }
+        }
+
+        async function updateQuantity(itemId, newQuantity) {
+            if (newQuantity < 1) {
+                removeItem(itemId);
+                return;
+            }
+
+            try {
+                await api.put(`/cart/${itemId}`, { quantity: newQuantity });
+                loadCart();
+            } catch (error) {
+                showToast(error.message || 'Failed to update quantity', 'error');
+            }
+        }
+
+        async function removeItem(itemId) {
+            try {
+                await api.delete(`/cart/${itemId}`);
+                showToast('Item removed from cart', 'success');
+                loadCart();
+            } catch (error) {
+                showToast(error.message || 'Failed to remove item', 'error');
+            }
+        }
+    </script>
+</body>
+
+</html>

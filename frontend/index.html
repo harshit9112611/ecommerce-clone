@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Shop the best products online at amazing prices. Electronics, Clothing, Home & Kitchen and more!">
+    <title>ShopEase - Your One-Stop Online Store</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="navbar-brand">
+                <i class="fas fa-shopping-bag"></i>
+                Shop<span>Ease</span>
+            </a>
+            
+            <div class="search-bar">
+                <input type="text" id="searchInput" placeholder="Search for products...">
+                <button type="button" id="searchBtn">
+                    <i class="fas fa-search"></i>
+                </button>
+            </div>
+            
+            <div class="navbar-nav">
+                <a href="/pages/cart.html" class="nav-link" id="cartLink">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span>Cart</span>
+                    <span class="cart-count" id="cartCount">0</span>
+                </a>
+                
+                <!-- Guest Links -->
+                <div id="guestLinks">
+                    <a href="/pages/login.html" class="nav-link">
+                        <i class="fas fa-user"></i>
+                        <span>Login</span>
+                    </a>
+                </div>
+                
+                <!-- User Menu (hidden by default) -->
+                <div class="user-menu hidden" id="userMenu">
+                    <button class="user-menu-btn">
+                        <i class="fas fa-user-circle"></i>
+                        <span id="userName">User</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                    <div class="user-dropdown">
+                        <a href="/pages/orders.html">
+                            <i class="fas fa-box"></i> My Orders
+                        </a>
+                        <a href="/pages/profile.html">
+                            <i class="fas fa-cog"></i> Profile
+                        </a>
+                        <a href="#" id="adminLink" class="hidden">
+                            <i class="fas fa-tachometer-alt"></i> Admin Dashboard
+                        </a>
+                        <a href="#" id="logoutBtn">
+                            <i class="fas fa-sign-out-alt"></i> Logout
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="container">
+            <h1>Welcome to ShopEase</h1>
+            <p>Discover amazing products at unbeatable prices. Shop electronics, fashion, home essentials and more!</p>
+            <a href="/pages/products.html" class="btn btn-primary btn-lg">
+                <i class="fas fa-shopping-bag"></i> Shop Now
+            </a>
+        </div>
+    </section>
+
+    <!-- Featured Products Section -->
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title">Featured Products</h2>
+            <div class="products-grid" id="featuredProducts">
+                <!-- Products will be loaded dynamically -->
+                <div class="loading">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Categories Section -->
+    <section class="section" style="background: var(--bg-primary);">
+        <div class="container">
+            <h2 class="section-title">Shop by Category</h2>
+            <div class="products-grid" id="categoriesGrid">
+                <!-- Categories will be loaded -->
+            </div>
+        </div>
+    </section>
+
+    <!-- Latest Products Section -->
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title">Latest Arrivals</h2>
+            <div class="products-grid" id="latestProducts">
+                <div class="loading">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+            <div class="text-center" style="margin-top: var(--spacing-xl);">
+                <a href="/pages/products.html" class="btn btn-outline">
+                    View All Products <i class="fas fa-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h4>ShopEase</h4>
+                    <p>Your one-stop destination for quality products at amazing prices.</p>
+                </div>
+                <div class="footer-section">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="/pages/products.html">Products</a></li>
+                        <li><a href="/pages/cart.html">Cart</a></li>
+                        <li><a href="/pages/orders.html">My Orders</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Categories</h4>
+                    <ul>
+                        <li><a href="/pages/products.html?category=Electronics">Electronics</a></li>
+                        <li><a href="/pages/products.html?category=Clothing">Clothing</a></li>
+                        <li><a href="/pages/products.html?category=Home & Kitchen">Home & Kitchen</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Contact</h4>
+                    <ul>
+                        <li><i class="fas fa-envelope"></i> support@shopease.com</li>
+                        <li><i class="fas fa-phone"></i> +91 1234567890</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2024 ShopEase. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Scripts -->
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/products.js"></script>
+    <script>
+        // Initialize home page
+        document.addEventListener('DOMContentLoaded', () => {
+            loadFeaturedProducts();
+            loadLatestProducts();
+            loadCategories();
+            updateAuthUI();
+            updateCartCount();
+        });
+
+        // Load featured products
+        async function loadFeaturedProducts() {
+            const container = document.getElementById('featuredProducts');
+            try {
+                const data = await api.get('/products?featured=true&limit=4');
+                if (data.products && data.products.length > 0) {
+                    container.innerHTML = data.products.map(product => createProductCard(product)).join('');
+                } else {
+                    // Show latest products if no featured
+                    const latest = await api.get('/products?limit=4');
+                    container.innerHTML = latest.products.map(product => createProductCard(product)).join('');
+                }
+            } catch (error) {
+                container.innerHTML = '<p class="text-center">Unable to load products</p>';
+            }
+        }
+
+        // Load latest products
+        async function loadLatestProducts() {
+            const container = document.getElementById('latestProducts');
+            try {
+                const data = await api.get('/products?sort=newest&limit=8');
+                if (data.products && data.products.length > 0) {
+                    container.innerHTML = data.products.map(product => createProductCard(product)).join('');
+                } else {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📦</div>
+                            <h3>No Products Yet</h3>
+                            <p>Check back soon for new arrivals!</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                container.innerHTML = '<p class="text-center">Unable to load products</p>';
+            }
+        }
+
+        // Load categories
+        function loadCategories() {
+            const categories = [
+                { name: 'Electronics', icon: 'fas fa-laptop', color: '#3498db' },
+                { name: 'Clothing', icon: 'fas fa-tshirt', color: '#e74c3c' },
+                { name: 'Home & Kitchen', icon: 'fas fa-home', color: '#27ae60' },
+                { name: 'Books', icon: 'fas fa-book', color: '#9b59b6' },
+                { name: 'Sports', icon: 'fas fa-futbol', color: '#f39c12' },
+                { name: 'Beauty', icon: 'fas fa-spa', color: '#e91e63' }
+            ];
+
+            const container = document.getElementById('categoriesGrid');
+            container.innerHTML = categories.map(cat => `
+                <a href="/pages/products.html?category=${encodeURIComponent(cat.name)}" class="product-card" style="text-align: center; padding: var(--spacing-xl);">
+                    <div style="font-size: 3rem; color: ${cat.color}; margin-bottom: var(--spacing-md);">
+                        <i class="${cat.icon}"></i>
+                    </div>
+                    <h3>${cat.name}</h3>
+                </a>
+            `).join('');
+        }
+
+        // Search functionality
+        document.getElementById('searchBtn').addEventListener('click', performSearch);
+        document.getElementById('searchInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') performSearch();
+        });
+
+        function performSearch() {
+            const query = document.getElementById('searchInput').value.trim();
+            if (query) {
+                window.location.href = `/pages/products.html?search=${encodeURIComponent(query)}`;
+            }
+        }
+    </script>
+</body>
+</html>

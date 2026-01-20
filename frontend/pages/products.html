@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Browse our collection of products">
+    <title>Products - ShopEase</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .products-page {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            gap: var(--spacing-xl);
+        }
+
+        @media (max-width: 900px) {
+            .products-page {
+                grid-template-columns: 1fr;
+            }
+
+            .filters-sidebar {
+                position: static;
+            }
+        }
+
+        .products-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: var(--spacing-lg);
+            flex-wrap: wrap;
+            gap: var(--spacing-md);
+        }
+
+        .sort-select {
+            padding: var(--spacing-sm) var(--spacing-md);
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius);
+            background: var(--bg-primary);
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="navbar-brand">
+                <i class="fas fa-shopping-bag"></i>
+                Shop<span>Ease</span>
+            </a>
+
+            <div class="search-bar">
+                <input type="text" id="searchInput" placeholder="Search for products...">
+                <button type="button" id="searchBtn">
+                    <i class="fas fa-search"></i>
+                </button>
+            </div>
+
+            <div class="navbar-nav">
+                <a href="cart.html" class="nav-link">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span>Cart</span>
+                    <span class="cart-count" id="cartCount">0</span>
+                </a>
+                <div id="guestLinks">
+                    <a href="login.html" class="nav-link">
+                        <i class="fas fa-user"></i> Login
+                    </a>
+                </div>
+                <div class="user-menu hidden" id="userMenu">
+                    <button class="user-menu-btn">
+                        <i class="fas fa-user-circle"></i>
+                        <span id="userName">User</span>
+                    </button>
+                    <div class="user-dropdown">
+                        <a href="orders.html"><i class="fas fa-box"></i> My Orders</a>
+                        <a href="#" id="adminLink" class="hidden">
+                            <i class="fas fa-tachometer-alt"></i> Admin
+                        </a>
+                        <a href="#" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="section">
+        <div class="container">
+            <div class="products-page">
+                <!-- Filters Sidebar -->
+                <aside class="filters-sidebar">
+                    <h3>Filters</h3>
+
+                    <div class="filter-section">
+                        <h4>Category</h4>
+                        <div id="categoryFilters">
+                            <label class="filter-option">
+                                <input type="radio" name="category" value="" checked>
+                                All Categories
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="filter-section">
+                        <h4>Price Range</h4>
+                        <div class="price-range">
+                            <input type="number" id="minPrice" placeholder="Min" min="0">
+                            <input type="number" id="maxPrice" placeholder="Max" min="0">
+                        </div>
+                        <button class="btn btn-sm btn-outline" style="margin-top: var(--spacing-sm); width: 100%;"
+                            onclick="applyPriceFilter()">
+                            Apply
+                        </button>
+                    </div>
+
+                    <button class="btn btn-secondary btn-block" onclick="clearFilters()">
+                        <i class="fas fa-times"></i> Clear Filters
+                    </button>
+                </aside>
+
+                <!-- Products Section -->
+                <section>
+                    <div class="products-header">
+                        <div>
+                            <h1 id="pageTitle">All Products</h1>
+                            <p id="resultsCount" style="color: var(--text-secondary);"></p>
+                        </div>
+                        <select class="sort-select" id="sortSelect" onchange="applySort()">
+                            <option value="newest">Newest First</option>
+                            <option value="price_asc">Price: Low to High</option>
+                            <option value="price_desc">Price: High to Low</option>
+                            <option value="rating">Best Rating</option>
+                            <option value="name">Name: A to Z</option>
+                        </select>
+                    </div>
+
+                    <div class="products-grid" id="productsGrid">
+                        <div class="loading">
+                            <div class="spinner"></div>
+                        </div>
+                    </div>
+
+                    <div id="pagination"></div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-bottom">
+                <p>&copy; 2024 ShopEase. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Scripts -->
+    <script src="../js/api.js"></script>
+    <script src="../js/auth.js"></script>
+    <script src="../js/products.js"></script>
+    <script>
+        let currentFilters = {
+            category: '',
+            search: '',
+            sort: 'newest',
+            minPrice: '',
+            maxPrice: '',
+            page: 1
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            updateAuthUI();
+            updateCartCount();
+            loadCategories();
+            initFromURL();
+            loadProductsPage();
+        });
+
+        // Initialize filters from URL params
+        function initFromURL() {
+            const params = getUrlParams();
+            currentFilters.category = params.get('category') || '';
+            currentFilters.search = params.get('search') || '';
+            currentFilters.sort = params.get('sort') || 'newest';
+
+            // Update UI
+            document.getElementById('searchInput').value = currentFilters.search;
+            document.getElementById('sortSelect').value = currentFilters.sort;
+
+            // Update page title
+            if (currentFilters.search) {
+                document.getElementById('pageTitle').textContent = `Search: "${currentFilters.search}"`;
+            } else if (currentFilters.category) {
+                document.getElementById('pageTitle').textContent = currentFilters.category;
+            }
+        }
+
+        // Load categories for filter
+        function loadCategories() {
+            const categories = [
+                'Electronics', 'Clothing', 'Home & Kitchen',
+                'Books', 'Sports', 'Beauty', 'Toys', 'Grocery', 'Other'
+            ];
+
+            const container = document.getElementById('categoryFilters');
+            container.innerHTML = `
+                <label class="filter-option">
+                    <input type="radio" name="category" value="" 
+                           ${!currentFilters.category ? 'checked' : ''} onchange="setCategory('')">
+                    All Categories
+                </label>
+                ${categories.map(cat => `
+                    <label class="filter-option">
+                        <input type="radio" name="category" value="${cat}" 
+                               ${currentFilters.category === cat ? 'checked' : ''} 
+                               onchange="setCategory('${cat}')">
+                        ${cat}
+                    </label>
+                `).join('')}
+            `;
+        }
+
+        // Load products
+        async function loadProductsPage() {
+            const container = document.getElementById('productsGrid');
+            const data = await loadProducts(container, currentFilters);
+
+            if (data) {
+                document.getElementById('resultsCount').textContent =
+                    `Showing ${data.count} of ${data.total} products`;
+
+                // Render pagination
+                document.getElementById('pagination').innerHTML =
+                    createPagination(data.currentPage, data.totalPages);
+
+                // Setup pagination clicks
+                document.querySelectorAll('#pagination button[data-page]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        currentFilters.page = parseInt(btn.dataset.page);
+                        loadProductsPage();
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    });
+                });
+            }
+        }
+
+        // Category filter
+        function setCategory(category) {
+            currentFilters.category = category;
+            currentFilters.page = 1;
+
+            document.getElementById('pageTitle').textContent =
+                category || 'All Products';
+
+            updateURL();
+            loadProductsPage();
+        }
+
+        // Price filter
+        function applyPriceFilter() {
+            currentFilters.minPrice = document.getElementById('minPrice').value;
+            currentFilters.maxPrice = document.getElementById('maxPrice').value;
+            currentFilters.page = 1;
+            loadProductsPage();
+        }
+
+        // Sort
+        function applySort() {
+            currentFilters.sort = document.getElementById('sortSelect').value;
+            currentFilters.page = 1;
+            updateURL();
+            loadProductsPage();
+        }
+
+        // Clear filters
+        function clearFilters() {
+            currentFilters = { category: '', search: '', sort: 'newest', minPrice: '', maxPrice: '', page: 1 };
+            document.getElementById('minPrice').value = '';
+            document.getElementById('maxPrice').value = '';
+            document.getElementById('searchInput').value = '';
+            document.getElementById('pageTitle').textContent = 'All Products';
+            document.querySelector('input[name="category"][value=""]').checked = true;
+            updateURL();
+            loadProductsPage();
+        }
+
+        // Update URL with filters
+        function updateURL() {
+            const params = new URLSearchParams();
+            if (currentFilters.category) params.set('category', currentFilters.category);
+            if (currentFilters.search) params.set('search', currentFilters.search);
+            if (currentFilters.sort !== 'newest') params.set('sort', currentFilters.sort);
+
+            const newURL = `${window.location.pathname}${params.toString() ? '?' + params.toString() : ''}`;
+            history.replaceState(null, '', newURL);
+        }
+
+        // Search
+        document.getElementById('searchBtn').addEventListener('click', performSearch);
+        document.getElementById('searchInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') performSearch();
+        });
+
+        function performSearch() {
+            currentFilters.search = document.getElementById('searchInput').value.trim();
+            currentFilters.page = 1;
+
+            if (currentFilters.search) {
+                document.getElementById('pageTitle').textContent = `Search: "${currentFilters.search}"`;
+            }
+
+            updateURL();
+            loadProductsPage();
+        }
+    </script>
+</body>
+
+</html>

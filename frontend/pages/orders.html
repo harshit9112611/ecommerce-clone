@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Your Orders">
+    <title>My Orders - ShopEase</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="navbar-brand">
+                <i class="fas fa-shopping-bag"></i>
+                Shop<span>Ease</span>
+            </a>
+            <div class="navbar-nav">
+                <a href="cart.html" class="nav-link">
+                    <i class="fas fa-shopping-cart"></i> Cart
+                    <span class="cart-count" id="cartCount">0</span>
+                </a>
+                <div class="user-menu" id="userMenu">
+                    <button class="user-menu-btn">
+                        <i class="fas fa-user-circle"></i>
+                        <span id="userName">User</span>
+                    </button>
+                    <div class="user-dropdown">
+                        <a href="orders.html" class="active"><i class="fas fa-box"></i> My Orders</a>
+                        <a href="#" id="adminLink" class="hidden"><i class="fas fa-tachometer-alt"></i> Admin</a>
+                        <a href="#" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="section">
+        <div class="container">
+            <h1 style="margin-bottom: var(--spacing-xl);">My Orders</h1>
+
+            <div id="ordersContent">
+                <div class="loading">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-bottom">
+                <p>&copy; 2024 ShopEase. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Scripts -->
+    <script src="../js/api.js"></script>
+    <script src="../js/auth.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!requireAuth()) return;
+            updateAuthUI();
+            updateCartCount();
+            loadOrders();
+        });
+
+        async function loadOrders() {
+            const container = document.getElementById('ordersContent');
+
+            try {
+                const data = await api.get('/orders', true);
+
+                if (!data.orders || data.orders.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📦</div>
+                            <h3>No Orders Yet</h3>
+                            <p>You haven't placed any orders</p>
+                            <a href="products.html" class="btn btn-primary">Start Shopping</a>
+                        </div>
+                    `;
+                    return;
+                }
+
+                container.innerHTML = data.orders.map(order => `
+                    <div class="order-card">
+                        <div class="order-header">
+                            <div>
+                                <span class="order-id">${order.orderNumber || 'Order #' + order._id.slice(-8)}</span>
+                                <span class="order-date">Placed on ${formatDate(order.createdAt)}</span>
+                            </div>
+                            <span class="order-status ${order.orderStatus}">${order.orderStatus}</span>
+                        </div>
+                        <div class="order-items">
+                            ${order.items.slice(0, 3).map(item => `
+                                <div class="order-item">
+                                    <div class="order-item-image">
+                                        <img src="${item.image && item.image !== 'default-product.png'
+                        ? item.image : 'https://via.placeholder.com/60'}" 
+                                            alt="${item.name}">
+                                    </div>
+                                    <div style="flex: 1;">
+                                        <p style="font-weight: 500;">${item.name}</p>
+                                        <p style="color: var(--text-secondary); font-size: var(--font-size-sm);">
+                                            Qty: ${item.quantity} × ${formatPrice(item.price)}
+                                        </p>
+                                    </div>
+                                </div>
+                            `).join('')}
+                            ${order.items.length > 3 ? `
+                                <p style="color: var(--text-secondary); font-size: var(--font-size-sm);">
+                                    + ${order.items.length - 3} more item(s)
+                                </p>
+                            ` : ''}
+                        </div>
+                        <div class="order-footer">
+                            <div>
+                                <p style="color: var(--text-secondary); font-size: var(--font-size-sm);">
+                                    ${order.shippingAddress.city}, ${order.shippingAddress.state}
+                                </p>
+                                <p style="font-size: var(--font-size-sm);">
+                                    Payment: ${order.paymentInfo.method.toUpperCase()} 
+                                    (${order.paymentInfo.status})
+                                </p>
+                            </div>
+                            <div style="text-align: right;">
+                                <span class="order-total">${formatPrice(order.totalPrice)}</span>
+                                ${order.orderStatus === 'processing' ? `
+                                    <button class="btn btn-sm btn-danger" style="margin-left: var(--spacing-sm);"
+                                            onclick="cancelOrder('${order._id}')">
+                                        Cancel
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+
+            } catch (error) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">❌</div>
+                        <h3>Error Loading Orders</h3>
+                        <p>${error.message}</p>
+                        <button class="btn btn-primary" onclick="loadOrders()">Try Again</button>
+                    </div>
+                `;
+            }
+        }
+
+        async function cancelOrder(orderId) {
+            if (!confirm('Are you sure you want to cancel this order?')) return;
+
+            try {
+                await api.put(`/orders/${orderId}/cancel`);
+                showToast('Order cancelled successfully', 'success');
+                loadOrders();
+            } catch (error) {
+                showToast(error.message || 'Failed to cancel order', 'error');
+            }
+        }
+
+        // Update cart count
+        async function updateCartCount() {
+            const cartCountEl = document.getElementById('cartCount');
+            if (!cartCountEl) return;
+
+            try {
+                const data = await api.get('/cart', true);
+                cartCountEl.textContent = data.cart.totalItems || 0;
+            } catch (error) {
+                cartCountEl.textContent = 0;
+            }
+        }
+    </script>
+</body>
+
+</html>
